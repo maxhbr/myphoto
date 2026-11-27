@@ -22,11 +22,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1795608474,
-        "narHash": "sha256-CwC7f1DripMBQjB7BozobprSYiA8Cn9rz8vsBthWJwk=",
+        "lastModified": 1795742716,
+        "narHash": "sha256-ddfB/7u6gJk6VjxNOZit/MZssPhnFzC8BI5lfp6TuIk=",
         "owner": "cachix",
         "repo": "git-hooks.nix",
-        "rev": "5c6bf7c418b4abf003e6d00d231e87f5e6ad5230",
+        "rev": "26f3f17f0d64137a569aa30ad953a59ab6662be2",
         "type": "github"
       },
       "original": {
@@ -53,11 +53,11 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1795721520,
-        "narHash": "sha256-kG0gJpXlHRhO7+Sz8FnEegOwI89hjb+t0zTrKxDqfjc=",
+        "lastModified": 1795784409,
+        "narHash": "sha256-/aXYCNRrhpk0XkoQQyTqo3l6kzoXcXPR8rM7bgGKl6k=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "6abe06827c490f05d341d4a7d213ed1463efdee6",
+        "rev": "a6994cf1f7c3d1b7440c25b130b28d95e804c611",
         "type": "github"
       },
       "original": {
