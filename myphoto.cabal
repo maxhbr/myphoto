@@ -32,7 +32,8 @@ library
         MyPhoto.Config,
         MyPhoto.Utils.Chunking,
         MyPhoto.Utils.ProgressBar,
-        MyPhoto.Actions.Align
+        MyPhoto.Actions.Align,
+        MyPhoto.Actions.ZereneStacker
     other-modules:
         MyPhoto.Utils.Samples,
         MyPhoto.Actions.Downscale,
@@ -46,7 +47,6 @@ library
         MyPhoto.Actions.UnRAW,
         MyPhoto.Actions.UnTiff,
         MyPhoto.Actions.UnHeif,
-        MyPhoto.Actions.ZereneStacker,
         MyPhoto.Wrapper.DcrawWrapper,
         MyPhoto.Wrapper.EnblendEnfuseWrapper,
         MyPhoto.Wrapper.FocusStackWrapper,

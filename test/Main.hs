@@ -13,6 +13,7 @@ import Data.FileEmbed (embedFile)
 import qualified Data.Map as Map
 import Data.Monoid
 import MyPhoto.Actions.Align (parseCompareOffset)
+import MyPhoto.Actions.ZereneStacker (ZereneStackerMode (..), zereneStackerModeFor)
 import MyPhoto.Config ()
 import MyPhoto.Model
 import MyPhoto.Utils.Chunking
@@ -73,6 +74,51 @@ parseCompareOffsetTests =
       assertEqual "should return Nothing" Nothing (parseCompareOffset ""),
     testCase "large offsets" $
       assertEqual "should parse large values" (Just (1234, 5678)) (parseCompareOffset "0.5 @ 1234,5678")
+  ]
+
+-- ############################################################################
+-- ## Zerene Stacker mode dispatch tests
+-- ############################################################################
+
+modeDispatchTestCases :: [TF.Test]
+modeDispatchTestCases =
+  [ testCase "default is GUI" $
+      assertEqual
+        "no flags"
+        (ZereneStackerDefault True)
+        (zereneStackerModeFor True NoChunks False False),
+    testCase "headless is respected" $
+      assertEqual
+        "headless"
+        (ZereneStackerHeadless True)
+        (zereneStackerModeFor True NoChunks True False),
+    testCase "parallel always runs headless" $
+      assertEqual
+        "parallel"
+        ZereneStackerParallel
+        (zereneStackerModeFor True NoChunks False True),
+    testCase "headless plus config-file parallel is still headless" $
+      -- The incident: --zerene-stacker-headless=true with parallel=true in
+      -- options.json. ZereneStackerParallel runs through the headless binary.
+      assertEqual
+        "headless+parallel"
+        ZereneStackerParallel
+        (zereneStackerModeFor True NoChunks True True),
+    testCase "chunking threads headless (GUI)" $
+      assertEqual
+        "chunked"
+        (ZereneStackerChunked (ChunkSize 4) False)
+        (zereneStackerModeFor False (ChunkSize 4) False False),
+    testCase "chunking threads headless (headless)" $
+      assertEqual
+        "chunked headless"
+        (ZereneStackerChunked (ChunkSize 4) True)
+        (zereneStackerModeFor False (ChunkSize 4) True False),
+    testCase "chunking ignores parallel" $
+      assertEqual
+        "chunked beats parallel"
+        (ZereneStackerChunked (ChunkTreeHeight 2) False)
+        (zereneStackerModeFor False (ChunkTreeHeight 2) False True)
   ]
 
 -- ############################################################################
@@ -149,6 +195,7 @@ main =
   defaultMainWithOpts
     [ testGroup "chunking" chunkTestCases,
       testGroup "parseCompareOffset" parseCompareOffsetTests,
+      testGroup "zereneStackerModeFor" modeDispatchTestCases,
       testGroup "config" configTestCases
     ]
     mempty
