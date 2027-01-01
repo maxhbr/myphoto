@@ -12,4 +12,8 @@ log "tmpdir=$tmpdir"
 prepare_pcb "$tmpdir"
 
 cd "$tmpdir"
-"$(repo_root)/myphoto-stack.sh" --zerene-stacker-parallel "$@" "$tmpdir/pcb/pcb_"*".jpg"
+# Must work without an X display: parallel mode implies headless.
+without_display "$(repo_root)/myphoto-stack.sh" --zerene-stacker-parallel "$@" "$tmpdir/pcb/pcb_"*".jpg"
+# Default workdir strategy: everything is in pcb/<basename>.myphoto/.
+myphoto_log=$(ls "$tmpdir"/pcb/*/*.myphoto.log)
+assert_zerene_headless_log "$myphoto_log" "$tmpdir"/pcb/*/*.myphoto/*zerene-stacker.workdir/*_zerene-{PMax,DMap}.log
