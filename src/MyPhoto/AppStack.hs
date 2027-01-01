@@ -338,7 +338,7 @@ options =
           )
           "FLAG"
       )
-      "Run Zerene Stacker in headless mode (no GUI), implies Zerene Stacker is used",
+      "Run Zerene Stacker in headless mode (no GUI, uses zerene-stacker-batch-headless under xvfb), implies Zerene Stacker is used",
     Option
       ""
       ["zerene-stacker-parallel"]
@@ -352,7 +352,7 @@ options =
           )
           "FLAG"
       )
-      "Run Zerene Stacker in parallel mode, implies Zerene Stacker is used",
+      "Run Zerene Stacker in parallel mode (PMax and DMap as two concurrent processes), implies Zerene Stacker is used and headless mode",
     Option
       ""
       ["zerene-stacker-chunk-size"]
@@ -364,13 +364,12 @@ options =
                       0 -> NoChunks
                       1 -> NoChunks
                       n -> ChunkSize n,
-                    optZereneStackerHeadless = False,
                     optZereneStackerParallel = False
                   }
           )
           "N"
       )
-      "Chunk size for Zerene Stacker (only effective with pre-aligned images)",
+      "Chunk size for Zerene Stacker (only effective with pre-aligned images, disables parallel mode, keeps headless setting)",
     Option
       ""
       ["zerene-stacker-chunk-tree-height"]
@@ -382,13 +381,12 @@ options =
                       0 -> NoChunks
                       1 -> NoChunks
                       n -> ChunkTreeHeight n,
-                    optZereneStackerHeadless = False,
                     optZereneStackerParallel = False
                   }
           )
           "N"
       )
-      "Tree height for Zerene Stacker chunking (number of hierarchical merge levels, only effective with pre-aligned images)",
+      "Tree height for Zerene Stacker chunking (number of hierarchical merge levels, only effective with pre-aligned images, disables parallel mode, keeps headless setting)",
     Option
       ""
       ["no-zerene-stacker-chunks"]

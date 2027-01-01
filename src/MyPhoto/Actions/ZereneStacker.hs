@@ -1,5 +1,6 @@
 module MyPhoto.Actions.ZereneStacker
   ( zereneStacker,
+    zereneStackerModeFor,
     ZereneStackerMode (..),
   )
 where
@@ -18,11 +19,39 @@ data ZereneStackerMode
   = ZereneStackerDefault Bool
   | ZereneStackerHeadless Bool
   | ZereneStackerParallel
-  | ZereneStackerChunked (ChunkSettings)
+  | ZereneStackerChunked (ChunkSettings) Bool
   deriving (Show, Eq)
 
 instance Default ZereneStackerMode where
   def = ZereneStackerDefault False
+
+-- | Choose the 'ZereneStackerMode' from the effective options.
+--
+-- Precedence (highest first):
+--
+-- 1. Chunking (only with pre-aligned images) - runs 'ZereneStackerChunked';
+--    chunking and parallel execution are mutually exclusive.
+-- 2. Parallel execution - runs PMax and DMap as two concurrent subprocesses.
+--    Concurrent GUI instances make no sense and would need two displays, so
+--    parallel mode ALWAYS runs headless ('zerene-stacker-batch-headless'),
+--    regardless of the headless flag.
+-- 3. Headless - runs 'ZereneStackerHeadless'.
+-- 4. Otherwise - 'ZereneStackerDefault', i.e. the GUI binary.
+--
+-- Because parallel implies headless, a headless request can never be
+-- overridden into a GUI launch: @headless=True, parallel=True@ selects
+-- 'ZereneStackerParallel', which still uses the headless binary.
+zereneStackerModeFor :: Bool -> ChunkSettings -> Bool -> Bool -> ZereneStackerMode
+zereneStackerModeFor align chunkSettings headless parallel =
+  case chunkSettings of
+    NoChunks ->
+      if parallel
+        then ZereneStackerParallel
+        else
+          if headless
+            then ZereneStackerHeadless align
+            else ZereneStackerDefault align
+    _ -> ZereneStackerChunked chunkSettings headless
 
 data ZereneStackerImagePlan
   = Planned FilePath
@@ -61,14 +90,16 @@ zereneStacker verbose mode outputBN imgs = do
   createDirectoryIfMissing True workdir
   case mode of
     ZereneStackerDefault align -> zereneStackerImgsNoChunks verbose False False align workdir outputBN imgs
-    ZereneStackerHeadless align -> zereneStackerImgsNoChunks verbose True False align workdir outputBN imgs
-    ZereneStackerParallel -> zereneStackerImgsNoChunks verbose True False False workdir outputBN imgs
-    ZereneStackerChunked chunkSettings -> zereneStackerChunked verbose chunkSettings workdir outputBN imgs
+    ZereneStackerHeadless align -> zereneStackerImgsNoChunks verbose False True align workdir outputBN imgs
+    -- Parallel mode always runs headless: it launches PMax and DMap as two
+    -- concurrent subprocesses, so it must not depend on a display.
+    ZereneStackerParallel -> zereneStackerImgsNoChunks verbose True True False workdir outputBN imgs
+    ZereneStackerChunked chunkSettings headless -> zereneStackerChunked verbose headless chunkSettings workdir outputBN imgs
 
 -- | Run a single pass of Zerene Stacker on a chunk of images, producing one output file.
 -- Used as the leaf function for resolveChunks.
-zereneChunkLeaf :: Bool -> Maybe FilePath -> Maybe FilePath -> FilePath -> Imgs -> IO (Either String FilePath)
-zereneChunkLeaf verbose pmaxOutput dmapOutput _outputBN imgs = do
+zereneChunkLeaf :: Bool -> Bool -> Maybe FilePath -> Maybe FilePath -> FilePath -> Imgs -> IO (Either String FilePath)
+zereneChunkLeaf verbose headless pmaxOutput dmapOutput _outputBN imgs = do
   let workdir = takeDirectory _outputBN
   let outFile = case (pmaxOutput, dmapOutput) of
         (Just fp, Nothing) -> fp
@@ -82,7 +113,7 @@ zereneChunkLeaf verbose pmaxOutput dmapOutput _outputBN imgs = do
     else do
       let wrapperOpts =
             ZereneStackerOptions
-              { _Headless = False,
+              { _Headless = headless,
                 _Wait = False,
                 _Verbose = verbose,
                 _Align = False,
@@ -95,8 +126,9 @@ zereneChunkLeaf verbose pmaxOutput dmapOutput _outputBN imgs = do
 
 -- | Run Zerene Stacker with chunking support.
 -- Runs two passes: one for PMax, one for DMap.
-zereneStackerChunked :: Bool -> ChunkSettings -> FilePath -> FilePath -> [FilePath] -> IO (Either String [FilePath])
-zereneStackerChunked verbose chunkSettings workdir outputBN imgs = do
+-- @headless@ selects zerene-stacker-batch-headless over the GUI binary.
+zereneStackerChunked :: Bool -> Bool -> ChunkSettings -> FilePath -> FilePath -> [FilePath] -> IO (Either String [FilePath])
+zereneStackerChunked verbose headless chunkSettings workdir outputBN imgs = do
   pmaxOutput' <- makeAbsolute (outputBN ++ "_zerene-PMax-Chunked.tif")
   dmapOutput' <- makeAbsolute (outputBN ++ "_zerene-DMap-Chunked.tif")
 
@@ -122,7 +154,7 @@ zereneStackerChunked verbose chunkSettings workdir outputBN imgs = do
         sem
         ( \bn' imgs' -> do
             let outFile = bn' ++ ".tif"
-            zereneChunkLeaf verbose (Just outFile) Nothing bn' imgs'
+            zereneChunkLeaf verbose headless (Just outFile) Nothing bn' imgs'
         )
         pmaxBN
         chunks
@@ -141,7 +173,7 @@ zereneStackerChunked verbose chunkSettings workdir outputBN imgs = do
         sem
         ( \bn' imgs' -> do
             let outFile = bn' ++ ".tif"
-            zereneChunkLeaf verbose Nothing (Just outFile) bn' imgs'
+            zereneChunkLeaf verbose headless Nothing (Just outFile) bn' imgs'
         )
         dmapBN
         chunks

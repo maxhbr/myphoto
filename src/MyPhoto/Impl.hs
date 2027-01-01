@@ -32,7 +32,7 @@ import MyPhoto.Actions.Outliers
 import MyPhoto.Actions.UnHeif
 import MyPhoto.Actions.UnRAW
 import MyPhoto.Actions.UnTiff
-import MyPhoto.Actions.ZereneStacker (ZereneStackerMode (..), zereneStacker)
+import MyPhoto.Actions.ZereneStacker (ZereneStackerMode (..), zereneStacker, zereneStackerModeFor)
 import MyPhoto.Model
 import MyPhoto.Monad
 import MyPhoto.Video
@@ -362,12 +362,16 @@ runZereneStacker align imgs = step "focus stacking with Zerene Stacker" $ do
           else optZereneStackerChunkSettings opts
   when (align && optZereneStackerChunkSettings opts /= NoChunks) $
     logWarn "Zerene Stacker chunking disabled: images are not pre-aligned"
-  let zsMode =
-        case (optZereneStackerHeadless opts, optZereneStackerParallel opts, optZereneStackerChunkSettings opts) of
-          (_, True, NoChunks) -> ZereneStackerParallel
-          (True, _, NoChunks) -> ZereneStackerHeadless align
-          (_, _, NoChunks) -> ZereneStackerDefault align
-          (_, _, chunkSettings) -> ZereneStackerChunked chunkSettings
+  -- Precedence between headless, parallel and chunked mode is documented
+  -- at 'zereneStackerModeFor'. Parallel implies headless, so a headless
+  -- request never ends up launching the GUI binary.
+  let zsMode = zereneStackerModeFor align chunkSettings (optZereneStackerHeadless opts) (optZereneStackerParallel opts)
+  -- Log the resulting mode to the myphoto log file (not just stderr): it is
+  -- the authoritative, non-interleaved record of whether the headless binary
+  -- (ZereneStackerHeadless / ZereneStackerParallel / ZereneStackerChunked _ True)
+  -- or the GUI binary (ZereneStackerDefault / ZereneStackerChunked _ False) runs.
+  -- The GUI binary crashes with java.awt.HeadlessException without a display.
+  logInfo ("Running Zerene Stacker with mode " ++ show zsMode)
   zereneStackerResult <- MTL.liftIO $ zereneStacker (optVerbose opts) zsMode outputBN imgs
   case zereneStackerResult of
     Left err -> fail err
