@@ -155,13 +155,23 @@ let
     text = ''
       #!${pkgs.stdenv.shell}
       set -e
-      ${pkgs.xvfb-run}/bin/xvfb-run -a --auto-servernum \
-        -e /tmp/xvfb-run.log \
+
+      # Use a per-invocation error file: parallel mode runs two of these
+      # wrappers at once (PMax and DMap), and a shared file would interleave.
+      xvfb_errfile="$(mktemp /tmp/xvfb-run.XXXXXX.log)"
+      trap 'rm -f "$xvfb_errfile"' EXIT
+
+      # --auto-display lets Xvfb pick a free display number itself (-displayfd).
+      # The deprecated -a/--auto-servernum probes /tmp/.X<N>-lock and races when
+      # two wrappers start at nearly the same time, which kills one X server
+      # and makes its Zerene JVM exit with code 1 without any error message.
+      ${pkgs.xvfb-run}/bin/xvfb-run --auto-display \
+        -e "$xvfb_errfile" \
         -s "-screen 0 1920x1080x24 -nolisten tcp -ac -xkbdir ${runtimeEnv.XKB_CONFIG_ROOT} -fp ${runtimeEnv.XORG_FONT_PATH}" \
         --wait=5 \
         ${zerene-stacker-batch}/bin/zerene-stacker-batch "$@" || {
           code=$?
-          cat /tmp/xvfb-run.log 2>/dev/null || true
+          cat "$xvfb_errfile" 2>/dev/null || true
           exit $code
         }
     '';
